@@ -1,9 +1,0 @@
-C:\Users\fxckhoes\Desktop\Zara\c#\DatabaseProject\bin\Debug\DatabaseProject.exe.config
-C:\Users\fxckhoes\Desktop\Zara\c#\DatabaseProject\bin\Debug\DatabaseProject.exe
-C:\Users\fxckhoes\Desktop\Zara\c#\DatabaseProject\bin\Debug\DatabaseProject.pdb
-C:\Users\fxckhoes\Desktop\Zara\c#\DatabaseProject\obj\Debug\DatabaseProject.csproj.AssemblyReference.cache
-C:\Users\fxckhoes\Desktop\Zara\c#\DatabaseProject\obj\Debug\DatabaseProject.Properties.Resources.resources
-C:\Users\fxckhoes\Desktop\Zara\c#\DatabaseProject\obj\Debug\DatabaseProject.csproj.GenerateResource.cache
-C:\Users\fxckhoes\Desktop\Zara\c#\DatabaseProject\obj\Debug\DatabaseProject.csproj.CoreCompileInputs.cache
-C:\Users\fxckhoes\Desktop\Zara\c#\DatabaseProject\obj\Debug\DatabaseProject.exe
-C:\Users\fxckhoes\Desktop\Zara\c#\DatabaseProject\obj\Debug\DatabaseProject.pdb

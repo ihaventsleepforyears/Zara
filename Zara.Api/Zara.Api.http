@@ -1,0 +1,39 @@
+@Zara_Api_HostAddress = http://localhost:5080
+
+GET {{Zara_Api_HostAddress}}/api/notes
+Accept: application/json
+
+###
+
+GET {{Zara_Api_HostAddress}}/api/notes/1
+Accept: application/json
+
+###
+
+POST {{Zara_Api_HostAddress}}/api/notes
+Content-Type: application/json
+
+{
+  "accountId": 1,
+  "title": "Новая заметка",
+  "content": "Текст заметки.",
+  "isPinned": false
+}
+
+###
+
+PUT {{Zara_Api_HostAddress}}/api/notes/1
+Content-Type: application/json
+
+{
+  "accountId": 1,
+  "title": "Закупка расходников",
+  "content": "Заказать шампунь и краску до 15 декабря.",
+  "isPinned": true
+}
+
+###
+
+DELETE {{Zara_Api_HostAddress}}/api/notes/6
+
+###

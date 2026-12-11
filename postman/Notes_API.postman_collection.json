@@ -1,0 +1,395 @@
+{
+  "info": {
+    "_postman_id": "b6f1c7a2-9d64-4b1e-8f0a-2c7d9e5a1b34",
+    "name": "Notes API — демо-экзамен",
+    "description": "Запросы к REST API заметок (Zara.Api), база BeautySalonDB.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01. GET Все заметки",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Статус 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Ответ — валидный JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});",
+              "",
+              "pm.test(\"Вернулся непустой массив заметок\", function () {",
+              "    const data = pm.response.json();",
+              "    pm.expect(data).to.be.an(\"array\");",
+              "    pm.expect(data.length).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/notes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "notes"
+          ]
+        },
+        "description": "Список всех заметок. Тесты: статус 200, валидный JSON, массив не пустой."
+      }
+    },
+    {
+      "name": "02. GET Одна заметка",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Статус 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Ответ — валидный JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});",
+              "",
+              "pm.test(\"В ответе есть поля заметки\", function () {",
+              "    const note = pm.response.json();",
+              "    pm.expect(note).to.have.property(\"noteId\");",
+              "    pm.expect(note).to.have.property(\"title\");",
+              "    pm.expect(note).to.have.property(\"titleWithLogin\");",
+              "    pm.collectionVariables.set(\"noteId\", note.noteId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/notes/1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "notes",
+            "1"
+          ]
+        },
+        "description": "Одна заметка по идентификатору. Идентификатор сохраняется в переменную коллекции."
+      }
+    },
+    {
+      "name": "03. POST Добавить заметку",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Статус 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "",
+              "pm.test(\"Ответ — валидный JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});",
+              "",
+              "pm.test(\"Сервер вернул созданную заметку\", function () {",
+              "    const note = pm.response.json();",
+              "    pm.expect(note).to.have.property(\"noteId\");",
+              "    pm.expect(note.title).to.eql(\"Заметка из Postman\");",
+              "    pm.collectionVariables.set(\"createdNoteId\", note.noteId);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountId\": 1,\n  \"title\": \"Заметка из Postman\",\n  \"content\": \"Создано автоматическим запросом коллекции.\",\n  \"isPinned\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/notes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "notes"
+          ]
+        },
+        "description": "Создание заметки. Тесты: 201, валидный JSON, в ответе есть noteId."
+      }
+    },
+    {
+      "name": "04. PUT Изменить заметку",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Статус 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Ответ — валидный JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});",
+              "",
+              "pm.test(\"Заголовок изменился\", function () {",
+              "    const note = pm.response.json();",
+              "    pm.expect(note.title).to.eql(\"Заметка из Postman (изменена)\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountId\": 1,\n  \"title\": \"Заметка из Postman (изменена)\",\n  \"content\": \"Текст обновлён запросом PUT.\",\n  \"isPinned\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/notes/{{createdNoteId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "notes",
+            "{{createdNoteId}}"
+          ]
+        },
+        "description": "Изменение заметки, созданной запросом 03."
+      }
+    },
+    {
+      "name": "05. DELETE Удалить заметку",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Статус 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Ответ — валидный JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});",
+              "",
+              "pm.test(\"Сервер подтвердил удаление\", function () {",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.message).to.include(\"удалена\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/notes/{{createdNoteId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "notes",
+            "{{createdNoteId}}"
+          ]
+        },
+        "description": "Удаление заметки, созданной в запросе 03."
+      }
+    },
+    {
+      "name": "06. GET Поиск заметок",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Статус 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Ответ — валидный JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/notes?search=шампунь",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "notes"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": "шампунь"
+            }
+          ]
+        },
+        "description": "Поиск по заголовку, тексту и логину автора."
+      }
+    },
+    {
+      "name": "07. POST Импорт заметок",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Статус 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Ответ — валидный JSON\", function () {",
+              "    pm.response.to.be.json;",
+              "});",
+              "",
+              "pm.test(\"Импортированы все заметки\", function () {",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.imported).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"accountId\": 1,\n    \"title\": \"Импорт: заказ расходников\",\n    \"content\": \"Проверить остатки шампуня и краски.\",\n    \"isPinned\": true\n  },\n  {\n    \"accountId\": 2,\n    \"title\": \"Импорт: обзвон клиентов\",\n    \"content\": \"Напомнить о записи на следующую неделю.\",\n    \"isPinned\": false\n  },\n  {\n    \"accountId\": 3,\n    \"title\": \"Импорт: инвентаризация\",\n    \"content\": \"Сверить склад с таблицей товаров.\",\n    \"isPinned\": false\n  }\n]",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/notes/import",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "notes",
+            "import"
+          ]
+        },
+        "description": "Массовый импорт заметок из JSON-массива (файл postman/notes_import.json)."
+      }
+    },
+    {
+      "name": "08. GET Ошибка 500 (база выключена)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Статус 500\", function () {",
+              "    pm.response.to.have.status(500);",
+              "});",
+              "",
+              "pm.test(\"Ответ — валидный JSON с описанием ошибки\", function () {",
+              "    pm.response.to.be.json;",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.status).to.eql(500);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/notes/999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "notes",
+            "999999"
+          ]
+        },
+        "description": "Проверка кода 500: служба SQL Server остановлена, API запущено."
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5080"
+    },
+    {
+      "key": "noteId",
+      "value": "1"
+    },
+    {
+      "key": "createdNoteId",
+      "value": ""
+    }
+  ]
+}

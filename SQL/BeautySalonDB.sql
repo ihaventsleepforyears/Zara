@@ -1,5 +1,5 @@
-﻿/*
-    BeautySalonDB - база данных салона красоты (9 таблиц)
+/*
+    BeautySalonDB - база данных салона красоты (11 таблиц)
     Совместимо с Microsoft SQL Server / SSMS 22.
 
     ВНИМАНИЕ: скрипт удаляет существующую базу BeautySalonDB и создает ее заново.
@@ -32,9 +32,13 @@ CREATE TABLE dbo.Clients
     BirthDate DATE NULL,
     RegistrationDate DATE NOT NULL CONSTRAINT DF_Clients_RegistrationDate DEFAULT (CONVERT(date, GETDATE())),
     CONSTRAINT PK_Clients PRIMARY KEY (ClientID),
-    CONSTRAINT UQ_Clients_Phone UNIQUE (Phone),
-    CONSTRAINT UQ_Clients_Email UNIQUE (Email)
+    CONSTRAINT UQ_Clients_Phone UNIQUE (Phone)
 );
+GO
+
+/* Email необязателен, поэтому уникальность проверяем фильтрованным индексом:
+   обычный UNIQUE допускает только один NULL, а клиентов без почты может быть много. */
+CREATE UNIQUE INDEX UX_Clients_Email ON dbo.Clients(Email) WHERE Email IS NOT NULL;
 GO
 
 /* 2. Сотрудники */
@@ -162,12 +166,70 @@ CREATE TABLE dbo.InventoryMovements
 );
 GO
 
+/* 10. Аккаунты для входа в приложение.
+   Логин уникален, пароль хранится в виде хеша SHA-256 (в шестнадцатеричном виде),
+   после трёх неудачных попыток аккаунт блокируется. */
+CREATE TABLE dbo.Accounts
+(
+    AccountID INT IDENTITY(1,1) NOT NULL,
+    Login NVARCHAR(50) NOT NULL,
+    PasswordHash CHAR(64) NOT NULL,
+    Role NVARCHAR(20) NOT NULL CONSTRAINT DF_Accounts_Role DEFAULT (N'Пользователь'),
+    FailedAttempts TINYINT NOT NULL CONSTRAINT DF_Accounts_FailedAttempts DEFAULT (0),
+    IsBlocked BIT NOT NULL CONSTRAINT DF_Accounts_IsBlocked DEFAULT (0),
+    LastLogin DATETIME2(0) NULL,
+    CreatedAt DATETIME2(0) NOT NULL CONSTRAINT DF_Accounts_CreatedAt DEFAULT (SYSDATETIME()),
+    CONSTRAINT PK_Accounts PRIMARY KEY (AccountID),
+    CONSTRAINT UQ_Accounts_Login UNIQUE (Login),
+    CONSTRAINT CK_Accounts_Login CHECK (LEN(LTRIM(RTRIM(Login))) >= 3),
+    CONSTRAINT CK_Accounts_Role CHECK (Role IN (N'Администратор', N'Пользователь')),
+    CONSTRAINT CK_Accounts_FailedAttempts CHECK (FailedAttempts BETWEEN 0 AND 3)
+);
+GO
+
+/* 11. Заметки - сущность для REST API */
+CREATE TABLE dbo.Notes
+(
+    NoteID INT IDENTITY(1,1) NOT NULL,
+    AccountID INT NOT NULL,
+    Title NVARCHAR(100) NOT NULL,
+    Content NVARCHAR(1000) NOT NULL,
+    IsPinned BIT NOT NULL CONSTRAINT DF_Notes_IsPinned DEFAULT (0),
+    CreatedAt DATETIME2(0) NOT NULL CONSTRAINT DF_Notes_CreatedAt DEFAULT (SYSDATETIME()),
+    UpdatedAt DATETIME2(0) NULL,
+    CONSTRAINT PK_Notes PRIMARY KEY (NoteID),
+    CONSTRAINT FK_Notes_Accounts FOREIGN KEY (AccountID) REFERENCES dbo.Accounts(AccountID),
+    CONSTRAINT CK_Notes_Title CHECK (LEN(LTRIM(RTRIM(Title))) > 0),
+    CONSTRAINT CK_Notes_Content CHECK (LEN(LTRIM(RTRIM(Content))) > 0)
+);
+GO
+
+/* Представление для API: в нём сразу собраны название с логином и читаемые даты,
+   как требуют задания "формула объединения строк" и "преобразование даты". */
+CREATE VIEW dbo.vw_Notes
+AS
+SELECT
+    n.NoteID,
+    n.AccountID,
+    a.Login,
+    n.Title,
+    n.Content,
+    n.IsPinned,
+    CONCAT(n.Title, N' (', a.Login, N')') AS TitleWithLogin,
+    CONVERT(NVARCHAR(16), n.CreatedAt, 120) AS CreatedAtFormatted,
+    CONVERT(NVARCHAR(16), n.UpdatedAt, 120) AS UpdatedAtFormatted,
+    DATEDIFF(DAY, n.CreatedAt, SYSDATETIME()) AS DaysSinceCreated
+FROM dbo.Notes AS n
+INNER JOIN dbo.Accounts AS a ON a.AccountID = n.AccountID;
+GO
+
 /* Индексы для часто используемых внешних ключей и поиска записей */
 CREATE INDEX IX_Appointments_ClientID ON dbo.Appointments(ClientID);
 CREATE INDEX IX_Appointments_EmployeeID_Date ON dbo.Appointments(EmployeeID, AppointmentDateTime);
 CREATE INDEX IX_AppointmentServices_ServiceID ON dbo.AppointmentServices(ServiceID);
 CREATE INDEX IX_InventoryMovements_ProductID_Date ON dbo.InventoryMovements(ProductID, MovementDateTime);
 CREATE INDEX IX_Payments_AppointmentID ON dbo.Payments(AppointmentID);
+CREATE INDEX IX_Notes_AccountID ON dbo.Notes(AccountID);
 GO
 
 /* Демонстрационные данные: клиенты */
@@ -276,6 +338,26 @@ INSERT INTO dbo.InventoryMovements (ProductID, MovementDateTime, MovementType, Q
 (8, '2026-11-26T10:00:00', N'Поступление', 18, N'Поставка масла для кутикулы');
 GO
 
+/* Демонстрационные данные: аккаунты.
+   Пароли (хеш SHA-256 от UTF-8 строки):
+     admin   / Admin#2026
+     manager / Manager#2026
+     master  / Master#2026   (заблокирован для демонстрации) */
+INSERT INTO dbo.Accounts (Login, PasswordHash, Role, FailedAttempts, IsBlocked) VALUES
+(N'admin',   'b5af2beb9b7fd5aa4eb21b61925bd3856793e54e0a39052fbcfaf5b477fd07f3', N'Администратор', 0, 0),
+(N'manager', '1aeea183bbf487f4e78c25cdd9aee7767a0eb93eb72d1f32e5191082b056da24', N'Пользователь', 0, 0),
+(N'master',  '3d53ed859bbc4d8db8f893b56b009d5d6098240b262af885b1f2bb2164f69e3b', N'Пользователь', 3, 1);
+GO
+
+/* Демонстрационные данные: заметки */
+INSERT INTO dbo.Notes (AccountID, Title, Content, IsPinned, CreatedAt, UpdatedAt) VALUES
+(1, N'Закупка расходников', N'Заказать шампунь и краску до 15 декабря.', 1, '2026-12-01T09:15:00', NULL),
+(1, N'График на праздники', N'Составить график работы салона на новогодние праздники.', 1, '2026-12-02T10:40:00', '2026-12-03T12:05:00'),
+(2, N'Постоянные клиенты', N'Напомнить о записи пяти постоянным клиентам.', 0, '2026-12-04T14:20:00', NULL),
+(2, N'Обучение мастеров', N'Запланировать курс по окрашиванию для сотрудников.', 0, '2026-12-05T16:00:00', NULL),
+(3, N'Инвентаризация', N'Проверить остатки на складе в конце месяца.', 0, '2026-12-06T11:30:00', '2026-12-07T09:00:00');
+GO
+
 /* Проверка: количество записей в каждой таблице */
 SELECT N'Clients' AS TableName, COUNT(*) AS RecordsCount FROM dbo.Clients
 UNION ALL SELECT N'Employees', COUNT(*) FROM dbo.Employees
@@ -286,6 +368,8 @@ UNION ALL SELECT N'AppointmentServices', COUNT(*) FROM dbo.AppointmentServices
 UNION ALL SELECT N'Payments', COUNT(*) FROM dbo.Payments
 UNION ALL SELECT N'Products', COUNT(*) FROM dbo.Products
 UNION ALL SELECT N'InventoryMovements', COUNT(*) FROM dbo.InventoryMovements
+UNION ALL SELECT N'Accounts', COUNT(*) FROM dbo.Accounts
+UNION ALL SELECT N'Notes', COUNT(*) FROM dbo.Notes
 
 GO
 
@@ -361,4 +445,36 @@ INNER JOIN sys.columns AS cp ON cp.object_id = fkc.parent_object_id AND cp.colum
 INNER JOIN sys.tables AS tr ON tr.object_id = fkc.referenced_object_id
 INNER JOIN sys.columns AS cr ON cr.object_id = fkc.referenced_object_id AND cr.column_id = fkc.referenced_column_id
 ORDER BY tp.name, fk.name;
+GO
+
+/* Пример 6. Аккаунты: логин, роль и состояние блокировки */
+SELECT a.AccountID,
+       a.Login,
+       a.Role,
+       a.FailedAttempts,
+       CASE WHEN a.IsBlocked = 1 THEN N'Заблокирован' ELSE N'Активен' END AS AccountState,
+       a.LastLogin
+FROM dbo.Accounts AS a
+ORDER BY a.Login;
+GO
+
+/* Пример 7. Заметки через представление: название с логином и читаемая дата */
+SELECT n.NoteID,
+       n.TitleWithLogin,
+       n.CreatedAtFormatted,
+       n.UpdatedAtFormatted,
+       n.DaysSinceCreated
+FROM dbo.vw_Notes AS n
+ORDER BY n.NoteID;
+GO
+
+/* Пример 8. Пользователи и количество их заметок (LEFT JOIN + GROUP BY) */
+SELECT a.Login,
+       a.Role,
+       COUNT(n.NoteID) AS NotesCount,
+       MAX(n.CreatedAt) AS LastNoteDate
+FROM dbo.Accounts AS a
+LEFT JOIN dbo.Notes AS n ON n.AccountID = a.AccountID
+GROUP BY a.Login, a.Role
+ORDER BY NotesCount DESC, a.Login;
 GO
