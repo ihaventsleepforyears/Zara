@@ -22,7 +22,6 @@ namespace DatabaseProject.Forms
             this.txtPassword = new System.Windows.Forms.TextBox();
             this.lblCaptcha = new System.Windows.Forms.Label();
             this.picturePuzzle = new System.Windows.Forms.PictureBox();
-            this.btnRefresh = new System.Windows.Forms.Button();
             this.lblSlider = new System.Windows.Forms.Label();
             this.trackSlide = new System.Windows.Forms.TrackBar();
             this.btnLogin = new System.Windows.Forms.Button();
@@ -81,19 +80,10 @@ namespace DatabaseProject.Forms
             this.picturePuzzle.TabIndex = 5;
             this.picturePuzzle.TabStop = false;
             //
-            // btnRefresh
-            //
-            this.btnRefresh.Location = new System.Drawing.Point(20, 378);
-            this.btnRefresh.Name = "btnRefresh";
-            this.btnRefresh.Size = new System.Drawing.Size(320, 26);
-            this.btnRefresh.TabIndex = 6;
-            this.btnRefresh.Text = "Перемешать";
-            this.btnRefresh.UseVisualStyleBackColor = true;
-            //
             // lblSlider
             //
             this.lblSlider.AutoSize = true;
-            this.lblSlider.Location = new System.Drawing.Point(20, 412);
+            this.lblSlider.Location = new System.Drawing.Point(20, 378);
             this.lblSlider.Name = "lblSlider";
             this.lblSlider.Size = new System.Drawing.Size(166, 13);
             this.lblSlider.TabIndex = 7;
@@ -101,7 +91,7 @@ namespace DatabaseProject.Forms
             //
             // trackSlide
             //
-            this.trackSlide.Location = new System.Drawing.Point(20, 430);
+            this.trackSlide.Location = new System.Drawing.Point(20, 396);
             this.trackSlide.Maximum = 100;
             this.trackSlide.Name = "trackSlide";
             this.trackSlide.Size = new System.Drawing.Size(340, 45);
@@ -110,7 +100,7 @@ namespace DatabaseProject.Forms
             //
             // btnLogin
             //
-            this.btnLogin.Location = new System.Drawing.Point(20, 484);
+            this.btnLogin.Location = new System.Drawing.Point(20, 450);
             this.btnLogin.Name = "btnLogin";
             this.btnLogin.Size = new System.Drawing.Size(340, 32);
             this.btnLogin.TabIndex = 9;
@@ -122,11 +112,10 @@ namespace DatabaseProject.Forms
             this.AcceptButton = this.btnLogin;
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(380, 532);
+            this.ClientSize = new System.Drawing.Size(380, 498);
             this.Controls.Add(this.btnLogin);
             this.Controls.Add(this.trackSlide);
             this.Controls.Add(this.lblSlider);
-            this.Controls.Add(this.btnRefresh);
             this.Controls.Add(this.picturePuzzle);
             this.Controls.Add(this.lblCaptcha);
             this.Controls.Add(this.txtPassword);
@@ -150,7 +139,6 @@ namespace DatabaseProject.Forms
         private System.Windows.Forms.TextBox txtPassword;
         private System.Windows.Forms.Label lblCaptcha;
         private System.Windows.Forms.PictureBox picturePuzzle;
-        private System.Windows.Forms.Button btnRefresh;
         private System.Windows.Forms.Label lblSlider;
         private System.Windows.Forms.TrackBar trackSlide;
         private System.Windows.Forms.Button btnLogin;
