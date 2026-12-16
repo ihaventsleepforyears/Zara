@@ -23,7 +23,6 @@ namespace DatabaseProject.Forms
             InitializeComponent();
             LoadPuzzle();
 
-            btnRefresh.Click += btnRefresh_Click;
             trackSlide.ValueChanged += trackSlide_ValueChanged;
             btnLogin.Click += btnLogin_Click;
 
@@ -73,11 +72,6 @@ namespace DatabaseProject.Forms
 
             _piece.Left = (int)Math.Round(_partWidth * 3 + shift);
             btnLogin.Enabled = true;
-        }
-
-        private void btnRefresh_Click(object sender, EventArgs e)
-        {
-            NewPuzzle();
         }
 
         private void trackSlide_ValueChanged(object sender, EventArgs e)
