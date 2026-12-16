@@ -45,65 +45,97 @@ namespace DatabaseProject.Data
 
             try
             {
-                DataTable table = Db.Query(
-                    "SELECT AccountID, Login, PasswordHash, Role, FailedAttempts, IsBlocked " +
-                    "FROM dbo.Accounts WHERE Login = @login",
-                    Db.Param("@login", login));
-
-                if (table.Rows.Count == 0)
+                // A transaction prevents concurrent login attempts from overwriting each other's counters.
+                using (SqlConnection connection = Db.OpenConnection())
+                using (SqlTransaction transaction = connection.BeginTransaction(IsolationLevel.ReadCommitted))
                 {
-                    result.Status = LoginStatus.InvalidCredentials;
-                    result.Message = "Неверный логин или пароль.";
-                    return result;
-                }
-
-                DataRow row = table.Rows[0];
-                int accountId = Convert.ToInt32(row["AccountID"]);
-                int failedAttempts = Convert.ToInt32(row["FailedAttempts"]);
-
-                if (Convert.ToBoolean(row["IsBlocked"]))
-                {
-                    result.Status = LoginStatus.Blocked;
-                    result.Message = "Аккаунт заблокирован.";
-                    return result;
-                }
-
-                if (!PasswordHasher.Verify(password, Convert.ToString(row["PasswordHash"])))
-                {
-                    failedAttempts = Math.Min(failedAttempts + 1, MaxAttempts);
-                    bool block = failedAttempts >= MaxAttempts;
-
-                    Db.Execute(
-                        "UPDATE dbo.Accounts SET FailedAttempts = @attempts, IsBlocked = @blocked " +
-                        "WHERE AccountID = @id",
-                        Db.Param("@attempts", failedAttempts),
-                        Db.Param("@blocked", block),
-                        Db.Param("@id", accountId));
-
-                    if (block)
+                    using (SqlCommand command = new SqlCommand(
+                        "SELECT AccountID, PasswordHash, Role, FailedAttempts, IsBlocked " +
+                        "FROM dbo.Accounts WITH (UPDLOCK, ROWLOCK) WHERE Login = @login",
+                        connection, transaction))
                     {
-                        result.Status = LoginStatus.BlockedAfterLastAttempt;
-                        result.Message = "Неверный пароль. Аккаунт заблокирован.";
-                        return result;
+                        command.Parameters.AddWithValue("@login", login);
+
+                        using (SqlDataReader reader = command.ExecuteReader())
+                        {
+                            if (!reader.Read())
+                            {
+                                result.Status = LoginStatus.InvalidCredentials;
+                                result.Message = "Неверный логин или пароль.";
+                                reader.Close();
+                                transaction.Commit();
+                                return result;
+                            }
+
+                            int accountId = Convert.ToInt32(reader["AccountID"]);
+                            int attempts = Convert.ToInt32(reader["FailedAttempts"]);
+                            bool isBlocked = Convert.ToBoolean(reader["IsBlocked"]);
+                            string passwordHash = Convert.ToString(reader["PasswordHash"]);
+                            string role = Convert.ToString(reader["Role"]);
+                            reader.Close();
+
+                            if (isBlocked || attempts >= MaxAttempts)
+                            {
+                                if (!isBlocked)
+                                {
+                                    using (SqlCommand blockCommand = new SqlCommand(
+                                        "UPDATE dbo.Accounts SET FailedAttempts = @attempts, IsBlocked = 1 " +
+                                        "WHERE AccountID = @id", connection, transaction))
+                                    {
+                                        blockCommand.Parameters.AddWithValue("@attempts", MaxAttempts);
+                                        blockCommand.Parameters.AddWithValue("@id", accountId);
+                                        blockCommand.ExecuteNonQuery();
+                                    }
+                                }
+
+                                transaction.Commit();
+                                result.Status = LoginStatus.Blocked;
+                                result.Message = "Аккаунт заблокирован.";
+                                return result;
+                            }
+
+                            if (!PasswordHasher.Verify(password, passwordHash))
+                            {
+                                attempts = Math.Min(attempts + 1, MaxAttempts);
+                                bool block = attempts >= MaxAttempts;
+
+                                using (SqlCommand updateCommand = new SqlCommand(
+                                    "UPDATE dbo.Accounts SET FailedAttempts = @attempts, IsBlocked = @blocked " +
+                                    "WHERE AccountID = @id", connection, transaction))
+                                {
+                                    updateCommand.Parameters.AddWithValue("@attempts", attempts);
+                                    updateCommand.Parameters.AddWithValue("@blocked", block);
+                                    updateCommand.Parameters.AddWithValue("@id", accountId);
+                                    updateCommand.ExecuteNonQuery();
+                                }
+
+                                transaction.Commit();
+                                result.Status = block ? LoginStatus.BlockedAfterLastAttempt
+                                                      : LoginStatus.InvalidCredentials;
+                                result.Message = block ? "Неверный пароль. Аккаунт заблокирован."
+                                                       : "Неверный логин или пароль. Осталось попыток: " +
+                                                         (MaxAttempts - attempts) + ".";
+                                return result;
+                            }
+
+                            using (SqlCommand successCommand = new SqlCommand(
+                                "UPDATE dbo.Accounts SET FailedAttempts = 0, LastLogin = SYSDATETIME() " +
+                                "WHERE AccountID = @id", connection, transaction))
+                            {
+                                successCommand.Parameters.AddWithValue("@id", accountId);
+                                successCommand.ExecuteNonQuery();
+                            }
+
+                            transaction.Commit();
+                            result.Status = LoginStatus.Success;
+                            result.Message = "Вход выполнен.";
+                            result.AccountId = accountId;
+                            result.Login = login;
+                            result.Role = role;
+                            return result;
+                        }
                     }
-
-                    result.Status = LoginStatus.InvalidCredentials;
-                    result.Message = "Неверный логин или пароль. Осталось попыток: "
-                                     + (MaxAttempts - failedAttempts) + ".";
-                    return result;
                 }
-
-                Db.Execute(
-                    "UPDATE dbo.Accounts SET FailedAttempts = 0, LastLogin = SYSDATETIME() " +
-                    "WHERE AccountID = @id",
-                    Db.Param("@id", accountId));
-
-                result.Status = LoginStatus.Success;
-                result.Message = "Вход выполнен.";
-                result.AccountId = accountId;
-                result.Login = login;
-                result.Role = Convert.ToString(row["Role"]);
-                return result;
             }
             catch (Exception ex)
             {
