@@ -23,6 +23,9 @@ namespace DatabaseProject.Forms
             AddTableButton(TableCatalog.Products);
             AddTableButton(TableCatalog.InventoryMovements);
 
+            if (Session.Role != "Администратор")
+                return;
+
             Button btnAccounts = new Button();
             btnAccounts.Text = "Аккаунты";
             btnAccounts.Width = 170;
@@ -58,6 +61,8 @@ namespace DatabaseProject.Forms
 
         private void btnAccounts_Click(object sender, EventArgs e)
         {
+            if (Session.AccountId <= 0 || Session.Role != "Администратор")
+                return;
             try
             {
                 AccountsForm form = new AccountsForm();
