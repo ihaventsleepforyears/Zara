@@ -1,5 +1,4 @@
 using System;
-using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
 
@@ -30,20 +29,7 @@ namespace DatabaseProject.Data
 
     internal static class AccountsRepository
     {
-        private static int MaxAttempts
-        {
-            get
-            {
-                string setting = ConfigurationManager.AppSettings["MaxFailedAttempts"];
-                int value;
-                if (int.TryParse(setting, out value) && value > 0)
-                {
-                    return value;
-                }
-
-                return 3;
-            }
-        }
+        private const int MaxAttempts = 3;
 
         internal static LoginResult Authenticate(string login, string password)
         {
@@ -138,6 +124,13 @@ namespace DatabaseProject.Data
         internal static LoginResult Create(string login, string password, string role)
         {
             LoginResult result = new LoginResult();
+            if (Session.AccountId <= 0 || Session.Role != "Администратор")
+            {
+                result.Status = LoginStatus.Error;
+                result.Message = "Только администратор может добавлять пользователей.";
+                return result;
+            }
+
             login = (login ?? string.Empty).Trim();
 
             if (login.Length < 3)
@@ -183,6 +176,8 @@ namespace DatabaseProject.Data
 
         internal static void SetBlocked(int accountId, bool blocked)
         {
+            if (Session.AccountId <= 0 || Session.Role != "Администратор")
+                throw new UnauthorizedAccessException("Требуются права администратора.");
             Db.Execute(
                 "UPDATE dbo.Accounts SET IsBlocked = @blocked, FailedAttempts = @attempts " +
                 "WHERE AccountID = @id",
@@ -193,6 +188,8 @@ namespace DatabaseProject.Data
 
         internal static DataTable GetAll()
         {
+            if (Session.AccountId <= 0 || Session.Role != "Администратор")
+                throw new UnauthorizedAccessException("Требуются права администратора.");
             return Db.Query(
                 "SELECT AccountID, Login, Role, FailedAttempts, IsBlocked, LastLogin, CreatedAt " +
                 "FROM dbo.Accounts ORDER BY Login");
