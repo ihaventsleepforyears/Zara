@@ -72,7 +72,7 @@ namespace DatabaseProject.Forms
             double shift = (double)(_solution - trackSlide.Value) * _maxShift / _solution;
 
             _piece.Left = (int)Math.Round(_partWidth * 3 + shift);
-            btnLogin.Enabled = Math.Abs(shift) <= Tolerance;
+            btnLogin.Enabled = true;
         }
 
         private void btnRefresh_Click(object sender, EventArgs e)
@@ -96,7 +96,8 @@ namespace DatabaseProject.Forms
             double shift = (double)(_solution - trackSlide.Value) * _maxShift / _solution;
             if (Math.Abs(shift) > Tolerance)
             {
-                MessageBox.Show("Соберите картинку.");
+                LoginResult captchaResult = AccountsRepository.RegisterCaptchaFailure(txtLogin.Text);
+                MessageBox.Show(captchaResult.Message);
                 NewPuzzle();
                 return;
             }
