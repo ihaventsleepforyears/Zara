@@ -145,6 +145,33 @@ namespace DatabaseProject.Data
             }
         }
 
+        internal static LoginResult RegisterCaptchaFailure(string login)
+        {
+            try
+            {
+                DataTable rows = Db.Query(
+                    "UPDATE dbo.Accounts SET FailedAttempts = CASE WHEN FailedAttempts < 3 THEN FailedAttempts + 1 ELSE 3 END, " +
+                    "IsBlocked = CASE WHEN FailedAttempts >= 2 THEN 1 ELSE IsBlocked END " +
+                    "OUTPUT inserted.FailedAttempts, inserted.IsBlocked WHERE Login = @login",
+                    Db.Param("@login", (login ?? string.Empty).Trim()));
+
+                if (rows.Rows.Count == 0)
+                    return new LoginResult { Status = LoginStatus.InvalidCredentials, Message = "Неверная капча или логин." };
+
+                int attempts = Convert.ToInt32(rows.Rows[0]["FailedAttempts"]);
+                bool blocked = Convert.ToBoolean(rows.Rows[0]["IsBlocked"]);
+                return new LoginResult
+                {
+                    Status = blocked ? LoginStatus.Blocked : LoginStatus.InvalidCredentials,
+                    Message = blocked ? "Аккаунт заблокирован." : "Неверная капча. Осталось попыток: " + (MaxAttempts - attempts) + "."
+                };
+            }
+            catch (Exception ex)
+            {
+                return new LoginResult { Status = LoginStatus.Error, Message = Db.DescribeError(ex) };
+            }
+        }
+
         internal static bool LoginExists(string login)
         {
             object count = Db.Scalar(
